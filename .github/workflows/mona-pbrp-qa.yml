@@ -1,0 +1,119 @@
+name: Mona PitchBlack QA (Android 16)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mona-pbrp-qa
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mona-pbrp-qa
+          path: mona-device
+          persist-credentials: false
+      - name: Prepare free hosted build runner
+        run: |
+          set -euxo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/swift /opt/hostedtoolcache
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential curl flex g++-multilib gcc-multilib git-lfs gperf imagemagick lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses-dev libssl-dev libxml2-utils lzop patchelf pngcrush python3 python-is-python3 rsync squashfs-tools xsltproc zip zlib1g-dev
+          sudo apt-get clean
+          mkdir -p "$HOME/bin" "$GITHUB_WORKSPACE/android"
+          curl --fail --location https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          df -h
+          free -h
+      - name: Sync community PitchBlack Android 16 source
+        working-directory: android
+        run: |
+          set -euxo pipefail
+          git config --global user.name 'CRONCH Labs CI'
+          git config --global user.email 'ci@example.invalid'
+          repo init --depth=1 -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git -b twrp-16.0 -g default,-darwin
+          mkdir -p .repo/local_manifests
+          cat > .repo/local_manifests/mona-pbrp.xml <<'XML'
+          <manifest>
+            <remote name="pitchblack-android16" fetch="https://github.com/ampereforest" />
+            <remove-project path="bootable/recovery" />
+            <project path="bootable/recovery" name="android_bootable_recovery_pbrp" remote="pitchblack-android16" revision="6d7e4bbd217ed5667e9a5bdc1fbc97cb46831287" upstream="refs/heads/pbrp-16.0" />
+          </manifest>
+          XML
+          repo sync -c -j4 --no-clone-bundle --no-tags --fail-fast
+          test "$(git -C bootable/recovery rev-parse HEAD)" = 6d7e4bbd217ed5667e9a5bdc1fbc97cb46831287
+          repo manifest -r -o "$GITHUB_WORKSPACE/source-manifest.xml"
+          mkdir -p device/motorola/mona
+          rsync -a --exclude=.git --exclude=.github "$GITHUB_WORKSPACE/mona-device/" device/motorola/mona/
+          df -h
+      - name: Preserve verified boot and authentication in QA
+        working-directory: android
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          import pathlib, re
+          def patch(name, expr, replacement):
+              path = pathlib.Path('bootable/recovery') / name
+              source = path.read_text()
+              updated, count = re.subn(expr, lambda _: replacement, source, flags=re.MULTILINE | re.DOTALL)
+              assert count == 1, (name, count)
+              path.write_text(updated)
+          patch('partitionmanager.cpp', r'^static bool DoDisableAvb2\(.*?^bool TWPartitionManager::DisableAvb2\(const bool display_info\) \{.*?^\}', 'bool TWPartitionManager::DisableAvb2(const bool /*display_info*/) { return false; }')
+          patch('gui/action.cpp', r'^[ \t]*ADD_ACTION\(disableAVB2\);\n', '')
+          patch('twrp.cpp', r'^static void PrepareRecoveryProperties\(\) \{.*?^\}', 'static void PrepareRecoveryProperties() {}')
+          patch('twrpRepacker.cpp', r'^[ \t]*if \(Repack_Options.Disable_Verity\)\n[^\n]*\n[ \t]*if \(Repack_Options.Disable_Force_Encrypt\)\n[^\n]*\n', '\tif (Repack_Options.Disable_Verity || Repack_Options.Disable_Force_Encrypt) {\n\t\tLOGERR("Refusing security-changing repack options\\n");\n\t\treturn false;\n\t}\n')
+          PY
+          git -C bootable/recovery diff --check
+          git -C bootable/recovery diff > "$GITHUB_WORKSPACE/recovery-qa-guards.patch"
+      - name: Compile PitchBlack dedicated recovery.img with bounded Soong memory
+        working-directory: android
+        run: |
+          set -eo pipefail
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export GOGC=50 GOMEMLIMIT=9GiB GOMAXPROCS=2 SOONG_UNBUFFERED_OUTPUT=1
+          python3 - build/soong/ui/build/soong.go <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          src = p.read_text()
+          anchor = "invocationEnv := make(map[string]string)"
+          if src.count(anchor) != 1:
+              raise SystemExit("Soong invocation changed; review memory passthrough")
+          patch = '\n\tfor _, key := range []string{"GOGC", "GOMEMLIMIT", "GOMAXPROCS"} {\n\t\tif value := os.Getenv(key); value != "" {\n\t\t\tinvocationEnv[key] = value\n\t\t}\n\t}'
+          p.write_text(src.replace(anchor, anchor + patch))
+          PY
+          git -C build/soong diff --check
+          (
+            while true; do
+              date -u
+              free -h
+              df -h .
+              grep -E '^(oom|oom_kill|max) ' /sys/fs/cgroup/memory.events 2>/dev/null || true
+              ps -eo pid,comm,rss --sort=-rss | head -n 9 || true
+              sleep 30
+            done
+          ) &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          source build/envsetup.sh
+          lunch twrp_mona-bp2a-eng
+          mka recoveryimage -j2
+      - name: Validate dedicated recovery image
+        run: |
+          set -euxo pipefail
+          mkdir -p qa-output
+          cp android/out/target/product/mona/recovery.img qa-output/mona-pbrp-qa-recovery.img
+          python3 -c 'import pathlib,struct; p=pathlib.Path("qa-output/mona-pbrp-qa-recovery.img"); h=p.open("rb").read(4096); assert h[:8]==b"ANDROID!" and struct.unpack_from("<I",h,8)[0]==0 and struct.unpack_from("<I",h,40)[0]==4 and p.stat().st_size<=134217728, "unexpected recovery format"; print("Validated header v4, kernel-less recovery image")'
+          (cd qa-output && sha256sum mona-pbrp-qa-recovery.img > SHA256SUMS)
+          cp source-manifest.xml recovery-qa-guards.patch qa-output/
+          echo 'Source-only compile QA. Community PitchBlack Android 16 forward-port, not an official release; no stock touch binaries, phone test, QEMU boot claim or release approval. Do not flash.' > qa-output/QA-STATUS.txt
+      - name: Store image for QEMU testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: mona-pbrp-qa-build
+          path: qa-output/
+          retention-days: 7
+          if-no-files-found: error
