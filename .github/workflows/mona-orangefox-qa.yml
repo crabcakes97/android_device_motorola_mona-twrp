@@ -46,7 +46,36 @@ jobs:
         run: |
           set -eo pipefail
           export ALLOW_MISSING_DEPENDENCIES=true
+          export GOGC=50 GOMEMLIMIT=9GiB GOMAXPROCS=2 SOONG_UNBUFFERED_OUTPUT=1
+          python3 - build/soong/ui/build/soong.go <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          src = p.read_text()
+          anchor = "invocationEnv := make(map[string]string)"
+          if src.count(anchor) != 1:
+              raise SystemExit("Soong invocation changed; review memory passthrough")
+          patch = '\n\tfor _, key := range []string{"GOGC", "GOMEMLIMIT", "GOMAXPROCS"} {\n\t\tif value := os.Getenv(key); value != "" {\n\t\t\tinvocationEnv[key] = value\n\t\t}\n\t}'
+          p.write_text(src.replace(anchor, anchor + patch))
+          PY
+          git -C build/soong diff --check
+          (
+            while true; do
+              date -u
+              free -h
+              df -h .
+              grep -E '^(oom|oom_kill|max) ' /sys/fs/cgroup/memory.events 2>/dev/null || true
+              ps -eo pid,comm,rss --sort=-rss | head -n 9 || true
+              sleep 30
+            done
+          ) &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          set +eu
+          set +o pipefail
           source build/envsetup.sh
+          rc=$?
+          set -eo pipefail
+          test "$rc" -eq 0
           lunch twrp_mona-bp2a-eng
           mka recoveryimage -j2
       - name: Validate dedicated recovery image
