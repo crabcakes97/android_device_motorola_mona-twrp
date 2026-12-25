@@ -1,0 +1,9 @@
+# Locally supplied stock binaries and runtime build output.
+prebuilt/
+stock-inputs/
+*.img
+*.ko
+*.bin
+*.mbn
+*.zip
+out/
