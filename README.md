@@ -27,9 +27,20 @@ Separate QA branches: `mona-twrp-qa`, `mona-orangefox-qa`, `mona-pbrp-qa`, `mona
 
 Build each recovery separately and QEMU smoke-test its exact artifact before QA release. Actual phone boot, touch, USB, and PIN-authenticated decryption require independent hardware validation. Report build, simulation and hardware results separately.
 
+## Build matrix
+
+| Flavor | QA branch / workflow | Recovery source |
+| --- | --- | --- |
+| TWRP | `mona-twrp-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-twrp-qa.yml) | TWRP-Test Android 16 minimal |
+| OrangeFox | `mona-orangefox-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-orangefox-qa.yml) | Official OrangeFox `fox_16.0` |
+| PitchBlack | `mona-pbrp-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-pbrp-qa.yml) | Android 16 community forward-port, pinned `6d7e4bbd217ed5667e9a5bdc1fbc97cb46831287`; QA preserves verified boot and authentication |
+| CRONCH | `mona-cronch-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-cronch-qa.yml) | OrangeFox 16 with original CRONCH read-only Live Log, Rescue Check, The Coop and artwork ported from `acbc803acfbfc1ba38d2c0714e83dcdeb9722098` |
+
+The Android 16 source trees use the supported Mona product (`lunch twrp_mona-bp2a-eng`) and `mka recoveryimage`; flavor-specific recovery source and overlays are selected by each workflow, not by renaming an image. All build outputs are experimental until image validation and exact-artifact QEMU boot are recorded. Physical Boost/RETUS compatibility is not verified by QEMU.
+
 ## Status
 
-Stock image layout and Boost touch input inventory confirmed; initial source-only device configuration committed. RETUS compatibility is a separate planned validation target, not a confirmed working build. No CRONCH-built recovery images have been compiled, flashed or hardware-tested yet. Do not flash a near-match image without confirming device compatibility. No proprietary firmware files or private signing material included in this repository. Preserve verified boot and credential authentication.
+Stock image layout and Boost touch input inventory confirmed; initial source-only device configuration committed. RETUS compatibility is a separate planned validation target, not a confirmed working build. Four distinct CI workflows have been dispatched; no compiled image or QEMU boot has been verified yet, and no phone flashing or hardware testing has occurred. Do not flash a near-match image without confirming device compatibility. No proprietary firmware files or private signing material included in this repository. Preserve verified boot and credential authentication.
 
 ## Credits
 
