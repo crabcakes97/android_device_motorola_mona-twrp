@@ -115,7 +115,12 @@ jobs:
           ) &
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          set +eu
+          set +o pipefail
           source build/envsetup.sh
+          rc=$?
+          set -eo pipefail
+          test "$rc" -eq 0
           lunch twrp_mona-bp2a-eng
           mka recoveryimage -j2
       - name: Validate dedicated recovery image
