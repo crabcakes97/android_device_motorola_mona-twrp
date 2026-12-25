@@ -1,0 +1,141 @@
+name: Mona CRONCH Recovery QA (Android 16)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mona-cronch-qa
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mona-cronch-qa
+          path: mona-device
+          persist-credentials: false
+      - name: Prepare free hosted build runner
+        run: |
+          set -euxo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/swift /opt/hostedtoolcache
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential curl flex g++-multilib gcc-multilib git-lfs gperf imagemagick lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses-dev libssl-dev libxml2-utils lzop patchelf pngcrush python3 python-is-python3 rsync squashfs-tools xsltproc zip zlib1g-dev
+          sudo apt-get clean
+          mkdir -p "$HOME/bin" "$GITHUB_WORKSPACE/android"
+          curl --fail --location https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          df -h
+          free -h
+      - name: Sync native OrangeFox Android 16 base for CRONCH
+        working-directory: android
+        run: |
+          set -euxo pipefail
+          git config --global user.name 'CRONCH Labs CI'
+          git config --global user.email 'ci@example.invalid'
+          repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b fox_16.0 -g default,-darwin
+          repo sync -c -j4 --no-clone-bundle --no-tags --fail-fast
+          repo manifest -r -o "$GITHUB_WORKSPACE/source-manifest.xml"
+          mkdir -p device/motorola/mona
+          rsync -a --exclude=.git --exclude=.github "$GITHUB_WORKSPACE/mona-device/" device/motorola/mona/
+          df -h
+      - name: Port original CRONCH read-only tools and artwork
+        working-directory: android
+        run: |
+          set -euxo pipefail
+          ref="$RUNNER_TEMP/cronch-reference"
+          mkdir -p "$ref"
+          base=https://raw.githubusercontent.com/crabcakes97/cronch-recovery/acbc803acfbfc1ba38d2c0714e83dcdeb9722098/gui/theme/portrait_hdpi
+          curl -fL --retry 2 "$base/pages/cronch.xml" -o "$ref/cronch.xml"
+          curl -fL --retry 2 "$base/images/Cronch/chicken.png" -o "$ref/chicken.png"
+          (cd "$ref" && echo '35c9d8021d6c47af6fb69f1c580dce98f150e4a179044b7747d965c66416adae  cronch.xml' | sha256sum -c && echo '288c612fa079dc913bb9af078823efd6ac38fb4346766c180ee10ade9507c8da  chicken.png' | sha256sum -c)
+          python3 - bootable/recovery/gui/theme/portrait_hdpi "$ref" <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          import shutil, sys
+          theme, reference = map(Path, sys.argv[1:])
+          def replace(path, old, new):
+              p = theme / path
+              source = p.read_text()
+              assert source.count(old) == 1, (path, 'anchor changed', source.count(old))
+              p.write_text(source.replace(old, new))
+          replace('ui.xml', '<xml name="/twres/pages/advanced.xml"/>', '<xml name="/twres/pages/advanced.xml"/>\n\t\t<xml name="/twres/pages/cronch.xml"/>')
+          replace('pages/advanced.xml', '<listitem name="{@mount_btn}">', '<listitem name="Cronch tools"><icon res="cronch_chicken"/><action function="page">cronch_hub</action></listitem>\n\t\t\t\t<listitem name="{@mount_btn}">')
+          replace('resources/images.xml', '<resources>', '<resources>\n\t\t<image name="cronch_chicken" filename="Cronch/chicken" retainaspect="1"/>')
+          replace('pages/settings.xml', '<text>OrangeFox Recovery</text>', '<text>CRONCH Recovery</text>')
+          shutil.copyfile(reference / 'cronch.xml', theme / 'pages/cronch.xml')
+          replace('pages/cronch.xml', '<text>Poultry Council: quorum by peck count.</text>', '<text>Powered by CRONCH Labs / Poultry Council</text>')
+          icon = theme / 'images/Cronch/chicken.png'
+          icon.parent.mkdir(parents=True, exist_ok=True)
+          shutil.copyfile(reference / 'chicken.png', icon)
+          p = ET.parse(theme / 'pages/cronch.xml').getroot()
+          pages = {x.attrib['name']: x for x in p.findall('pages/page')}
+          assert set(pages) == {'cronch_hub', 'cronch_live_log', 'cronch_rescue', 'cronch_coop'}
+          actions = p.findall('.//action[@function]')
+          assert actions and all(x.attrib['function'] == 'page' and x.text in set(pages) | {'advanced'} for x in actions)
+          assert pages['cronch_live_log'].find('console') is not None
+          assert '%tw_active_slot%' in ''.join(pages['cronch_rescue'].itertext())
+          assert 'not verified' in ''.join(pages['cronch_rescue'].itertext())
+          for f in ['ui.xml', 'pages/advanced.xml', 'pages/settings.xml', 'pages/cronch.xml', 'resources/images.xml']:
+              ET.parse(theme / f)
+          assert '%fox_actual_build%' in (theme / 'pages/settings.xml').read_text()
+          assert icon.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+          print('CRONCH 16 native UI overlay passed XML, navigation and read-only action checks.')
+          PY
+          git -C bootable/recovery diff --check
+          git -C bootable/recovery diff > "$GITHUB_WORKSPACE/cronch-ui-overlay.patch"
+      - name: Compile CRONCH dedicated recovery.img with bounded Soong memory
+        working-directory: android
+        run: |
+          set -eo pipefail
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export GOGC=50 GOMEMLIMIT=9GiB GOMAXPROCS=2 SOONG_UNBUFFERED_OUTPUT=1
+          python3 - build/soong/ui/build/soong.go <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          src = p.read_text()
+          anchor = "invocationEnv := make(map[string]string)"
+          if src.count(anchor) != 1:
+              raise SystemExit("Soong invocation changed; review memory passthrough")
+          patch = '\n\tfor _, key := range []string{"GOGC", "GOMEMLIMIT", "GOMAXPROCS"} {\n\t\tif value := os.Getenv(key); value != "" {\n\t\t\tinvocationEnv[key] = value\n\t\t}\n\t}'
+          p.write_text(src.replace(anchor, anchor + patch))
+          PY
+          git -C build/soong diff --check
+          (
+            while true; do
+              date -u
+              free -h
+              df -h .
+              grep -E '^(oom|oom_kill|max) ' /sys/fs/cgroup/memory.events 2>/dev/null || true
+              ps -eo pid,comm,rss --sort=-rss | head -n 9 || true
+              sleep 30
+            done
+          ) &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          set +eu
+          set +o pipefail
+          source build/envsetup.sh
+          rc=$?
+          set -eo pipefail
+          test "$rc" -eq 0
+          lunch twrp_mona-bp2a-eng
+          mka recoveryimage -j2
+      - name: Validate dedicated recovery image
+        run: |
+          set -euxo pipefail
+          mkdir -p qa-output
+          cp android/out/target/product/mona/recovery.img qa-output/mona-cronch-qa-recovery.img
+          python3 -c 'import pathlib,struct; p=pathlib.Path("qa-output/mona-cronch-qa-recovery.img"); h=p.open("rb").read(4096); assert h[:8]==b"ANDROID!" and struct.unpack_from("<I",h,8)[0]==0 and struct.unpack_from("<I",h,40)[0]==4 and p.stat().st_size<=134217728, "unexpected recovery format"; print("Validated header v4, kernel-less recovery image")'
+          (cd qa-output && sha256sum mona-cronch-qa-recovery.img > SHA256SUMS)
+          cp source-manifest.xml cronch-ui-overlay.patch qa-output/
+          echo 'Source-only compile QA. CRONCH tools ported from the original CRONCH source onto native OrangeFox 16; no stock touch binaries, phone test, QEMU boot claim or release approval. Do not flash.' > qa-output/QA-STATUS.txt
+      - name: Store image for QEMU testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: mona-cronch-qa-build
+          path: qa-output/
+          retention-days: 7
+          if-no-files-found: error
