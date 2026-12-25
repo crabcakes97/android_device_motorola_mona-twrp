@@ -1,22 +1,30 @@
-# TWRP for Moto G Stylus 5G (2025) — Mona
+# CRONCH Labs Recovery for Moto G Stylus 5G (2025) — Mona
 
-**CRONCH Labs 🐔 | Experimental QA bring-up**
+**Experimental QA bring-up | XT2517-1 (Boost), Android 16** 🐔
 
-- Device: Motorola Moto G Stylus 5G (2025), `mona`, XT2517-1 (Boost Mobile).
-- Target: vendor_boot recovery layout; confirm header, ramdisk fragments, partition size, and stock DTB before building.
-- Android: 16; stock baseline W1VAS36.62-22-26-1. User device build W1VAS36.62-22-26-7-2-4. The baseline is a near match, not confirmed interchangeable.
-- Firmware reference: [Boost stock archive mirror](https://mirrors.lolinet.com/firmware/lenomola/2025/mona/official/Boost/).
-- Hardware reference: [LineageOS Mona device tree](https://github.com/LineageOS/android_device_motorola_mona).
+## Verified stock layout
 
-## Bring-up priorities
+The Boost stock firmware baseline W1VAS36.62-22-26-1 contains a dedicated `recovery.img`, not a recovery-in-vendor_boot target. Inspected images passed ZIP entry CRC and length checks.
 
-1. Inspect the stock archive and vendor_boot header, ramdisk fragments, DTB, kernel and vendor module inventory.
-2. Create the device tree at `device/motorola/mona`, with root AndroidProducts.mk, BoardConfig.mk, device.mk, product makefile, recovery resources and fstab based on the observed firmware layout.
-3. Select a compatible TWRP minimal source version; boot and touchscreen are the first milestones.
-4. Test recovery UI and basic authorized ADB without writing device storage. Decryption is deferred.
+| Stock image | Size | Header | Role |
+|---|---:|---|---|
+| recovery.img | 128 MiB | Android v4 | Kernel-less; legacy LZ4 recovery ramdisk; build target |
+| vendor_boot.img | 96 MiB | Vendor v4 | Stock DTB and vendor ramdisk modules; preserve installed image |
+| boot.img | 96 MiB | Android v4 | Stock kernel; preserve installed image |
+| init_boot.img | 8 MiB | Android v4 | Normal boot ramdisk; preserve installed image |
+
+The installed firmware may be newer; the stock baseline is a near match, not a universal compatibility guarantee.
+
+- [Boost stock firmware mirror](https://mirrors.lolinet.com/firmware/lenomola/2025/mona/official/Boost/).
+- [Sammyz Mona TWRP source](https://github.com/sammyz/android_device_motorola_mona): hardware-tested Android 15 recovery and Android 16 hybrid reference; use the legitimate open-source device configuration as the basis of the Boost adaptation, respecting attribution, and replace firmware-specific inputs with matching stock resources.
+- [LineageOS Mona](https://github.com/LineageOS/android_device_motorola_mona) hardware reference.
+
+## Recovery flavors
+
+Planned separate QA branches: TWRP, OrangeFox, PitchBlack, CRONCH Recovery. YARP port research follows the shared native bring-up. All four flavors target `recovery.img`.
+
+Build each recovery separately and QEMU smoke-test its exact artifact before QA release. Actual phone boot, touch, USB, and PIN-authenticated decryption require independent hardware validation. Report build, simulation and hardware results separately.
 
 ## Status
 
-Repository initialized; firmware inspection and device configuration pending. No recovery image has been built, flashed or hardware-tested. Do not flash a near-match stock image or any experimental artifact without verifying compatibility with your exact device and installed firmware.
-
-No proprietary firmware files or private signing material are included. Device configuration remains experimental; verified boot and authentication protections must remain intact.
+Stock image layout confirmed; Boost-specific touch module inventory and device-tree adaptation in progress. No CRONCH-built recovery images have been compiled, flashed or hardware-tested yet. Do not flash a near-match image without confirming device compatibility. No proprietary firmware files or private signing material included in this repository. Preserve verified boot and credential authentication.
