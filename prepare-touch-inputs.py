@@ -15,7 +15,7 @@ parser.add_argument("--vendor", type=Path, required=True,
 parser.add_argument("--vendor-dlkm", type=Path, required=True,
                     help="Locally extracted matching stock vendor_dlkm filesystem")
 args = parser.parse_args()
-manifest = (base / "BOOST-TOUCH-INPUTS.md").read_text()
+manifest = (base / "README.md").read_text()
 files = []
 for source, digest in re.findall(r"\| `(vendor(?:_dlkm)?/[^\x60]+)` \| `([a-f0-9]{64})` \|", manifest):
     partition, rel = source.split("/", 1)

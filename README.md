@@ -1,6 +1,8 @@
 # CRONCH Labs Recovery for Moto G Stylus 5G (2025) — Mona
 
-**Experimental QA bring-up | XT2517-1 (Boost), Android 16** 🐔
+**Powered by CRONCH Labs** 🐔
+
+**Experimental QA bring-up | XT2517-1 (Boost and RETUS QA), Android 16** 🐔
 
 ## Verified stock layout
 
@@ -21,10 +23,60 @@ The installed firmware may be newer; the stock baseline is a near match, not a u
 
 ## Recovery flavors
 
-Planned separate QA branches: TWRP, OrangeFox, PitchBlack, CRONCH Recovery. YARP port research follows the shared native bring-up. All four flavors target `recovery.img`.
+Separate QA branches: `mona-twrp-qa`, `mona-orangefox-qa`, `mona-pbrp-qa`, `mona-cronch-qa`. YARP port research follows the shared native bring-up. All four flavors target `recovery.img`.
 
 Build each recovery separately and QEMU smoke-test its exact artifact before QA release. Actual phone boot, touch, USB, and PIN-authenticated decryption require independent hardware validation. Report build, simulation and hardware results separately.
 
+## Build matrix
+
+| Flavor | QA branch / workflow | Recovery source |
+| --- | --- | --- |
+| TWRP | `mona-twrp-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-twrp-qa.yml) | TWRP-Test Android 16 minimal |
+| OrangeFox | `mona-orangefox-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-orangefox-qa.yml) | Official OrangeFox `fox_16.0` |
+| PitchBlack | `mona-pbrp-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-pbrp-qa.yml) | Android 16 community forward-port, pinned `6d7e4bbd217ed5667e9a5bdc1fbc97cb46831287`; QA preserves verified boot and authentication |
+| CRONCH | `mona-cronch-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-cronch-qa.yml) | OrangeFox 16 with original CRONCH read-only Live Log, Rescue Check, The Coop and artwork ported from `acbc803acfbfc1ba38d2c0714e83dcdeb9722098` |
+
+The Android 16 source trees use the supported Mona product (`lunch twrp_mona-bp2a-eng`) and `mka recoveryimage`; flavor-specific recovery source and overlays are selected by each workflow, not by renaming an image. All build outputs are experimental until image validation and exact-artifact QEMU boot are recorded. Physical Boost/RETUS compatibility is not verified by QEMU.
+
 ## Status
 
-Stock image layout confirmed; Boost-specific touch module inventory and device-tree adaptation in progress. No CRONCH-built recovery images have been compiled, flashed or hardware-tested yet. Do not flash a near-match image without confirming device compatibility. No proprietary firmware files or private signing material included in this repository. Preserve verified boot and credential authentication.
+Stock image layout and Boost touch input inventory confirmed; initial source-only device configuration committed. RETUS compatibility is a separate planned validation target, not a confirmed working build. Four distinct CI workflows have been dispatched; no compiled image or QEMU boot has been verified yet, and no phone flashing or hardware testing has occurred. Do not flash a near-match image without confirming device compatibility. No proprietary firmware files or private signing material included in this repository. Preserve verified boot and credential authentication.
+
+## Credits
+
+Special thanks to **[sammyz](https://github.com/sammyz/android_device_motorola_mona)** for the original working Mona recovery tree and documentation, and SavedByLight, TeamWin, AOSP, SebaUbuntu, Qualcomm/Linux Foundation and other credited upstream contributors. Pinned reference commit: `c2413847398cbc34bcbdcd09213603bbe1b67e54`. CRONCH Labs is adapting the licensed source to the Boost stock image layout, not claiming upstream hardware test results as our own.
+
+## Boost stock baseline — Mona XT2517-1
+
+Source: publicly listed stock W1VAS36.62-22-26-1 Android 16 Boost firmware. ZIP length: 6,897,541,580 bytes; 48 entries, central directory readable. Relevant image lengths/CRC checked; stock flashfile and servicefile both identify the dedicated recovery partition.
+
+- recovery.img: 134,217,728 bytes; boot header v4, kernel size zero; legacy LZ4 ramdisk; SHA-256 9d8b93ec3d2a6ac4f0d532fc9b54ba94a20bdc5f2ad5f3ce462d935478fae809.
+- vendor_boot.img: 100,663,296 bytes; vendor header v4; one vendor ramdisk, DTB included; SHA-256 6c6ef36d01b90ceb8efa3c863265060e6a90752e62886da9517ea80ab2c7a937.
+- boot.img: 100,663,296 bytes; kernel 36,456,960 bytes, ramdisk zero.
+- Super logical size: 10,317,987,840 bytes; group limit 10,313,793,536 bytes. Stock LP metadata lists system, system_ext, product, vendor, vendor_dlkm, system_dlkm. Selected logical images extracted read-only for local inspection.
+- Stock system/system_ext/product/vendor are EROFS, encrypted userdata and metadata F2FS.
+
+Porting reference: sammyz/android_device_motorola_mona android-12.1 commit c2413847398cbc34bcbdcd09213603bbe1b67e54 (derived from SavedByLight, AOSP, SebaUbuntu, TeamWin, and credited upstream contributors). Apache-licensed configuration files and original notices retained. The tested upstream Android 16 hybrid is not identical to stock Boost. Different Android source generations, actual touch module build, and configuration still need validation.
+
+This is initial source-only bring-up, not a compiled artifact. No private credentials, stock binaries or vendor crypto patches are included. Keep the stock kernel and vendor_boot intact; no physical flash or QEMU test has occurred. Full touch, authenticated decryption, and hardware functionality remain pending.
+
+## Boost touch input provenance
+
+Stock W1VAS36.62-22-26-1, vendor and vendor_dlkm EROFS inspected. Goodix driver vermagic: `6.6.87-4k-g0f92714fe523`. Match running stock kernel before use; no physical touch test. Controller modules, dependencies and Goodix panel firmware below are local-only inputs, not redistributable repository content.
+
+| Stock path | SHA-256 |
+|---|---|
+| `vendor_dlkm/lib/modules/mmi_relay.ko` | `1c5f1e039df1f8e88032686060b113fbca4c777e3b28577fc9d45f46762fb6ca` |
+| `vendor_dlkm/lib/modules/sensors_class.ko` | `a180c3e7cb1434ec9cdbebb02eecfc304a7cf6e2af80c45c5bfa7263f46117a5` |
+| `vendor_dlkm/lib/modules/panel_event_notifier.ko` | `30fa9b19671a975909542fdca76b54d01b79f61e4a1944272875e6b753a79031` |
+| `vendor_dlkm/lib/modules/touchscreen_mmi.ko` | `1fb843827a6cb0c1c73e1ecdee29b29f677363cc99ed1207b17e561d692e78ee` |
+| `vendor_dlkm/lib/modules/hall_pen.ko` | `aa6e5c8ebc337d1a94121f7ec9429bb392eff140369fb7a5debca0c7628048e5` |
+| `vendor_dlkm/lib/modules/mmi_annotate.ko` | `5ae2cf78e881f85dda5423399bc7bcfe30c40ef3e668b3a2f092518814ad00ff` |
+| `vendor_dlkm/lib/modules/mmi_info.ko` | `6610801425a1f251b883a20fc8f0a38b99ab777f8b277360ad8fa9b22439b34e` |
+| `vendor_dlkm/lib/modules/goodix_brl_mmi.ko` | `165363b417e2af740544c3b5a4fab55f05928a22d351c82e96e37efdfa79f18f` |
+| `vendor/firmware/goodix-tm-gt9916P-2501240A-6793047A-mona.bin` | `b8f516cf3f2343fb39924c1333267d7825edde71002f0df43c28c5cbb0f29988` |
+| `vendor/firmware/tm_goodix_cfg_group.bin` | `5183c4fed4ef09feed0a66e1fe6fd3326648b9187f1e2a8500400080738d5d8e` |
+| `vendor/firmware/goodix-csot-gt9916P-25012409-67933DE8-mona.bin` | `47d9625a62ed5e0d09077f27debe83f4ba88567d0d98c43fb0cbc07ba78eaa24` |
+| `vendor/firmware/csot_goodix_cfg_group.bin` | `b249ffd1985ba852c7272cb91e205f5d7bafd2044cdeeb358eb08eaf514a1eaf` |
+
+Dependency candidates absent from vendor_dlkm: none. Check stock vendor_boot module availability where appropriate. No fingerprint or credential code is imported.
