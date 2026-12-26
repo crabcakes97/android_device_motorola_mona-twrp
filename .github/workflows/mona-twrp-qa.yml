@@ -1,7 +1,17 @@
 name: CRONCH Labs TWRP 14.1 QA (Mona)
-run-name: CRONCH Labs TWRP 14.1 QA
+run-name: CRONCH Labs TWRP 14.1 QA (${{ inputs.variant }})
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: Android build variant
+        required: true
+        type: choice
+        default: eng
+        options:
+          - eng
+          - userdebug
+          - user
 permissions:
   contents: read
 concurrency:
@@ -85,6 +95,8 @@ jobs:
           git -C bootable/recovery diff > "$GITHUB_WORKSPACE/recovery-qa-classic.patch"
       - name: Compile dedicated recovery.img with bounded Soong memory
         working-directory: android
+        env:
+          BUILD_VARIANT: ${{ inputs.variant }}
         run: |
           set -eo pipefail
           export ALLOW_MISSING_DEPENDENCIES=true
@@ -102,7 +114,8 @@ jobs:
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
           source build/envsetup.sh
-          lunch twrp_mona-trunk_staging-eng
+          case "$BUILD_VARIANT" in eng|userdebug|user) ;; *) exit 1 ;; esac
+          lunch "twrp_mona-trunk_staging-${BUILD_VARIANT}"
           mka recoveryimage -j2
       - name: Validate dedicated recovery image
         run: |
@@ -116,7 +129,7 @@ jobs:
       - name: Store image for QEMU testing
         uses: actions/upload-artifact@v4
         with:
-          name: mona-fullscreen-haptics-qa-build
+          name: mona-fullscreen-haptics-qa-${{ inputs.variant }}-build
           path: qa-output/
           retention-days: 7
           if-no-files-found: error
