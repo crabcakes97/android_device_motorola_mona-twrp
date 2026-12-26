@@ -1,5 +1,5 @@
-name: CRONCH Labs TWRP 14.1 QA (Mona)
-run-name: CRONCH Labs TWRP 14.1 QA (${{ inputs.variant }})
+name: CRONCH Labs TWRP 16 QA (Mona)
+run-name: CRONCH Labs TWRP 16 QA (${{ inputs.variant }})
 on:
   workflow_dispatch:
     inputs:
@@ -40,14 +40,30 @@ jobs:
           echo "$HOME/bin" >> "$GITHUB_PATH"
           df -h
           free -h
-      - name: Sync official TWRP 14.1 minimal source
+      - name: Sync Android 16 TWRP source with real dependency providers
         working-directory: android
         run: |
           set -euxo pipefail
           git config --global user.name 'CRONCH Labs CI'
           git config --global user.email 'ci@example.invalid'
-          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-14.1 -g default,-darwin
+          repo init --depth=1 -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git -b twrp-16.0 -g default,-darwin
+          mkdir -p .repo/local_manifests
+          cat > .repo/local_manifests/mona-twrp-classic.xml <<'XML'
+          <manifest>
+            <remote name="twrp-classic-a16" fetch="https://github.com/TWRP-Test" />
+            <remove-project path="bootable/recovery" />
+            <project path="bootable/recovery" name="android_bootable_recovery" remote="twrp-classic-a16" revision="0315dbb53c47a0532546b7056f6af71b4dc0ddab" upstream="refs/heads/twrp-16.0" />
+            <project path="system/bpf" name="platform/system/bpf" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
+            <project path="hardware/google/gfxstream" name="platform/hardware/google/gfxstream" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
+            <project path="platform_testing" name="platform/platform_testing" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
+          </manifest>
+          XML
           repo sync -c -j4 --no-clone-bundle --no-tags --fail-fast
+          test "$(git -C bootable/recovery rev-parse HEAD)" = 0315dbb53c47a0532546b7056f6af71b4dc0ddab
+          grep -F 'name: "bpf_cc_defaults"' system/bpf/Android.bp
+          grep -F 'name: "gfxstream_defaults"' hardware/google/gfxstream/Android.bp
+          grep -F 'name: "tradefed_defaults"' platform_testing/libraries/tradefed-error-prone/Android.bp
+          grep -F 'name: "tradefed_errorprone_defaults"' platform_testing/libraries/tradefed-error-prone/Android.bp
           repo manifest -r -o "$GITHUB_WORKSPACE/source-manifest.xml"
           mkdir -p device/motorola/mona
           rsync -a --exclude=.git --exclude=.github "$GITHUB_WORKSPACE/mona-device/" device/motorola/mona/
@@ -66,31 +82,21 @@ jobs:
               updated, count = re.subn(expr, lambda _: replacement, source, flags=re.MULTILINE | re.DOTALL)
               assert count == 1, (name, count)
               p.write_text(updated)
-          assert 'DisableAvb2(' not in (root / 'partitionmanager.cpp').read_text()
-          assert 'ADD_ACTION(disableAVB2)' not in (root / 'gui/action.cpp').read_text()
+          patch('partitionmanager.cpp', r'^static bool DoDisableAvb2\(.*?^bool TWPartitionManager::DisableAvb2\(const bool display_info\) \{.*?^\}', 'bool TWPartitionManager::DisableAvb2(const bool /*display_info*/) { return false; }')
+          patch('gui/action.cpp', r'^[ \t]*ADD_ACTION\(disableAVB2\);\n', '')
           patch('twrp.cpp', r'^#if defined\(TW_INCLUDE_LIBRESETPROP\)\n.*?^#endif // defined\(TW_INCLUDE_LIBRESETPROP\)\n', '// Keep stock build dates and properties unchanged in QA.\n')
           patch('twrpRepacker.cpp', r'^[ \t]*if \(Repack_Options.Disable_Verity\)\n[^\n]*\n[ \t]*if \(Repack_Options.Disable_Force_Encrypt\)\n[^\n]*\n', '\tif (Repack_Options.Disable_Verity || Repack_Options.Disable_Force_Encrypt) {\n\t\tLOGERR("Refusing security-changing repack options\\n");\n\t\treturn false;\n\t}\n')
-          PY
-          python3 - <<'PY2'
-          from pathlib import Path
-          from xml.etree import ElementTree
-          p = Path('bootable/recovery/gui/theme/portrait_hdpi/splash.xml')
+          p = root / 'twrpminui/graphics_drm.cpp'
           s = p.read_text()
-          old = '<text>Recovery Project %tw_version%</text>'
-          new = '<text>Recovery Project</text>'
-          assert s.count(old) == 1
-          s = s.replace(old, new)
-          anchor = '\t\t</page>'
-          assert s.count(anchor) == 1
-          brand = ('\t\t\t<text color="#FFFFFF">\n'
-                   '\t\t\t\t<font resource="font_l"/>\n'
-                   '\t\t\t\t<placement x="540" y="1670" placement="5"/>\n'
-                   '\t\t\t\t<text>CRONCH Labs</text>\n'
-                   '\t\t\t</text>\n')
-          s = s.replace(anchor, brand + anchor)
-          ElementTree.fromstring(s)
-          p.write_text(s)
-          PY2
+          a='    uint32_t handles[4], pitches[4], offsets[4];'
+          assert s.count(a)==1
+          s=s.replace(a, '    uint32_t handles[4] = {}, pitches[4] = {}, offsets[4] = {};')
+          a='    drm_destroy_surface(drm_surfaces[0]);\n    drm_destroy_surface(drm_surfaces[1]);\n    drmModeFreeResources(res);\n    close(drm_fd);\n    return nullptr;'
+          b='    drm_destroy_surface(drm_surfaces[0]);\n    drm_destroy_surface(drm_surfaces[1]);\n    drm_surfaces[0] = nullptr;\n    drm_surfaces[1] = nullptr;\n    drmModeFreeCrtc(main_monitor_crtc);\n    main_monitor_crtc = nullptr;\n    drmModeFreeConnector(main_monitor_connector);\n    main_monitor_connector = nullptr;\n    close(drm_fd);\n    drm_fd = -1;\n    return nullptr;'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,b))
+          assert 'gui_start();' in (root / 'twrp.cpp').read_text()
+          PY
           git -C bootable/recovery diff --check
           git -C bootable/recovery diff > "$GITHUB_WORKSPACE/recovery-qa-classic.patch"
       - name: Compile dedicated recovery.img with bounded Soong memory
@@ -101,6 +107,17 @@ jobs:
           set -eo pipefail
           export ALLOW_MISSING_DEPENDENCIES=true
           export GOGC=50 GOMEMLIMIT=9GiB GOMAXPROCS=2 SOONG_UNBUFFERED_OUTPUT=1
+          python3 - build/soong/ui/build/soong.go <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          src = p.read_text()
+          anchor = "invocationEnv := make(map[string]string)"
+          if src.count(anchor) != 1:
+              raise SystemExit("Soong invocation changed; review memory passthrough")
+          addition = '\n\tfor _, key := range []string{"GOGC", "GOMEMLIMIT", "GOMAXPROCS"} {\n\t\tif value := os.Getenv(key); value != "" {\n\t\t\tinvocationEnv[key] = value\n\t\t}\n\t}'
+          p.write_text(src.replace(anchor, anchor + addition))
+          PY
+          git -C build/soong diff --check
           (
             while true; do
               date -u
@@ -115,7 +132,7 @@ jobs:
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
           source build/envsetup.sh
           case "$BUILD_VARIANT" in eng|userdebug|user) ;; *) exit 1 ;; esac
-          lunch "twrp_mona-ap2a-${BUILD_VARIANT}"
+          lunch "twrp_mona-bp2a-${BUILD_VARIANT}"
           mka recoveryimage -j2
       - name: Validate dedicated recovery image
         run: |
