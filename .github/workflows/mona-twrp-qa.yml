@@ -1,4 +1,5 @@
-name: Mona fullscreen-haptics TWRP QA (Android 14.1)
+name: CRONCH Labs TWRP 14.1 QA (Mona)
+run-name: CRONCH Labs TWRP 14.1 QA
 on:
   workflow_dispatch:
 permissions:
@@ -60,6 +61,26 @@ jobs:
           patch('twrp.cpp', r'^#if defined\(TW_INCLUDE_LIBRESETPROP\)\n.*?^#endif // defined\(TW_INCLUDE_LIBRESETPROP\)\n', '// Keep stock build dates and properties unchanged in QA.\n')
           patch('twrpRepacker.cpp', r'^[ \t]*if \(Repack_Options.Disable_Verity\)\n[^\n]*\n[ \t]*if \(Repack_Options.Disable_Force_Encrypt\)\n[^\n]*\n', '\tif (Repack_Options.Disable_Verity || Repack_Options.Disable_Force_Encrypt) {\n\t\tLOGERR("Refusing security-changing repack options\\n");\n\t\treturn false;\n\t}\n')
           PY
+          python3 - <<'PY2'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          p = Path('bootable/recovery/gui/theme/portrait_hdpi/splash.xml')
+          s = p.read_text()
+          old = '<text>Recovery Project %tw_version%</text>'
+          new = '<text>Recovery Project</text>'
+          assert s.count(old) == 1
+          s = s.replace(old, new)
+          anchor = '\t\t</page>'
+          assert s.count(anchor) == 1
+          brand = ('\t\t\t<text color="#FFFFFF">\n'
+                   '\t\t\t\t<font resource="font_l"/>\n'
+                   '\t\t\t\t<placement x="540" y="1670" placement="5"/>\n'
+                   '\t\t\t\t<text>CRONCH Labs</text>\n'
+                   '\t\t\t</text>\n')
+          s = s.replace(anchor, brand + anchor)
+          ElementTree.fromstring(s)
+          p.write_text(s)
+          PY2
           git -C bootable/recovery diff --check
           git -C bootable/recovery diff > "$GITHUB_WORKSPACE/recovery-qa-classic.patch"
       - name: Compile dedicated recovery.img with bounded Soong memory
