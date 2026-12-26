@@ -9,5 +9,5 @@ PRODUCT_MAKEFILES := \
     $(LOCAL_DIR)/twrp_mona.mk
 
 COMMON_LUNCH_CHOICES := \
-    twrp_mona-bp2a-eng
-# Android 16 lunch format; upstream classic product twrp_mona preserved.
+    twrp_mona-eng
+# TWRP 14.1 classic product lunch format.
