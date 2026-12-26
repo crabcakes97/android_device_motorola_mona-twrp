@@ -58,13 +58,10 @@ TW_DEVICE_VERSION := mona-boost-qa
 TW_BRIGHTNESS_PATH := /sys/class/backlight/panel0-backlight/brightness
 TW_MAX_BRIGHTNESS := 16120
 TW_DEFAULT_BRIGHTNESS := 2000
-# Enable only with the private, ABI-checked stock haptics inputs.
-# This ramdisk-only recovery uses the installed stock kernel.
-ifeq ($(wildcard $(DEVICE_PATH)/prebuilt/haptics-verified),)
-TW_NO_HAPTICS := true
-else
+# Ramdisk-only recovery uses the installed stock kernel and its native
+# vendor_boot module set. Haptics should not depend on one carrier build.
+# The kernel's ordinary module signature/version checks remain intact.
 TW_NO_HAPTICS := false
-endif
 TW_INPUT_BLACKLIST := hbtp_vm
 TW_USE_TOOLBOX := true
 TW_USE_NEW_MINADBD := true

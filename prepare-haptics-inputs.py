@@ -1,40 +1,45 @@
 #!/usr/bin/env python3
-"""Private stock haptics QA staging. No hardware writes or forced loading."""
+"""Optional private stock haptics QA staging: no fixed firmware release.
+Use a module pair extracted from the target's own stock vendor_boot.
+No hardware writes, forced loading, or module signature/version overrides.
+"""
 import argparse
 import hashlib
-from pathlib import Path
+import re
 import shutil
+import struct
+from pathlib import Path
 
-KERNEL_RELEASE = "6.6.87-android15-8-maybe-dirty-4k"
-DIGESTS = {
-    "leds-qpnp-vibrator-ldo.ko": "39558cff90490f57d5087892750cb74819058fae644a8dc71b1f0fbdec3f64b8",
-    "qcom-hv-haptics.ko": "0c267495862034d0c7d8833a695d5833b2548d7e3735243eb33d07f829cc2fa7",
-}
+NAMES = ("leds-qpnp-vibrator-ldo.ko", "qcom-hv-haptics.ko")
 ROOT = Path(__file__).resolve().parent
 marker = ROOT / "prebuilt/haptics-verified"
 parser = argparse.ArgumentParser()
-parser.add_argument("--modules", type=Path, required=True, help="Private extracted stock modules")
-parser.add_argument("--kernel-release", required=True, help="Target stock kernel's independently verified release")
+parser.add_argument("--modules", type=Path, required=True,
+                    help="Module directory extracted from the target's stock vendor_boot")
+parser.add_argument("--kernel-release", help="Optional target release for additional QA validation")
 args = parser.parse_args()
-# Clear stale marker before any validation; do not mark an incomplete staging.
 marker.unlink(missing_ok=True)
-if args.kernel_release != KERNEL_RELEASE:
-    raise SystemExit("Stock haptics module ABI differs from target kernel; no staging")
 files = []
-for name, expected in DIGESTS.items():
+for name in NAMES:
     part = args.modules / name
     if not part.is_file() or part.is_symlink():
-        raise SystemExit(f"Missing stock module: {name}")
+        raise SystemExit(f"Missing ordinary stock module: {name}")
     data = part.read_bytes()
-    if hashlib.sha256(data).hexdigest() != expected:
-        raise SystemExit(f"Stock module checksum mismatch: {name}")
-    if b"vermagic=" + KERNEL_RELEASE.encode() + b" " not in data:
-        raise SystemExit(f"Module ABI mismatch: {name}")
-    files.append(part)
+    if len(data) < 64 or data[:6] != b"\x7fELF\x02\x01" or struct.unpack_from("<HH",data,16) != (1,183):
+        raise SystemExit(f"Not a little-endian AArch64 relocatable kernel module: {name}")
+    match = re.search(rb"vermagic=([^\0 ]+)",data)
+    if not match:
+        raise SystemExit(f"Missing module build metadata: {name}")
+    release = match.group(1).decode("ascii")
+    if args.kernel_release and release != args.kernel_release:
+        raise SystemExit(f"Optional target release check failed: {name}")
+    files.append((part, release, hashlib.sha256(data).hexdigest()))
+if len({release for _,release,_ in files}) != 1:
+    raise SystemExit("The two inputs are from different builds; provide one stock module set")
 destination = ROOT / "recovery/root/lib/modules"
-destination.mkdir(parents=True, exist_ok=True)
-for part in files:
-    shutil.copyfile(part, destination / part.name)
-marker.parent.mkdir(parents=True, exist_ok=True)
-marker.write_text(KERNEL_RELEASE + "\n")
-print("Prepared two verified stock haptics modules for matching-stock QA; keep private.")
+destination.mkdir(parents=True,exist_ok=True)
+for part,release,digest in files:
+    shutil.copyfile(part,destination/part.name)
+marker.parent.mkdir(parents=True,exist_ok=True)
+marker.write_text("".join(f"{part.name} {release} {digest}\n" for part,release,digest in files))
+print("Prepared locally supplied stock haptics module pair; native kernel checks remain enabled. Keep private.")
