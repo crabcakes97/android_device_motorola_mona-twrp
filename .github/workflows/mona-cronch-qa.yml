@@ -86,6 +86,25 @@ jobs:
           PY
           git -C bootable/recovery diff --check
           git -C bootable/recovery diff > "$GITHUB_WORKSPACE/cronch-ui-overlay.patch"
+      - name: Repair inherited OrangeFox DRM failure cleanup
+        working-directory: android
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('bootable/recovery/minuitwrp/graphics_drm.cpp')
+          src = p.read_text()
+          def replace(old, new, count):
+              global src
+              assert src.count(old) == count, ('DRM source anchor changed', count)
+              src = src.replace(old, new)
+          replace('    uint32_t handles[4], pitches[4], offsets[4];', '    uint32_t handles[4] = {}, pitches[4] = {}, offsets[4] = {};', 1)
+          replace('    drm_destroy_surface(drm_surfaces[0]);\n    drm_destroy_surface(drm_surfaces[1]);\n    drmModeFreeResources(res);\n    close(drm_fd);\n    return nullptr;', '    drm_destroy_surface(drm_surfaces[0]);\n    drm_destroy_surface(drm_surfaces[1]);\n    drm_surfaces[0] = nullptr;\n    drm_surfaces[1] = nullptr;\n    // res was released above; free only the remaining monitor objects.\n    drmModeFreeCrtc(main_monitor_crtc);\n    main_monitor_crtc = nullptr;\n    drmModeFreeConnector(main_monitor_connector);\n    main_monitor_connector = nullptr;\n    close(drm_fd);\n    drm_fd = -1;\n    return nullptr;', 3)
+          replace('    free(draw_buf);\n    drm_destroy_surface(drm_surfaces[0]);', '    free(draw_buf);\n    draw_buf = nullptr;\n    drm_destroy_surface(drm_surfaces[0]);', 1)
+          p.write_text(src)
+          PY
+          git -C bootable/recovery diff --check
+          git -C bootable/recovery diff -- minuitwrp/graphics_drm.cpp > "$GITHUB_WORKSPACE/recovery-qa-display.patch"
       - name: Compile CRONCH dedicated recovery.img with bounded Soong memory
         working-directory: android
         run: |
@@ -130,7 +149,7 @@ jobs:
           cp android/out/target/product/mona/recovery.img qa-output/mona-cronch-qa-recovery.img
           python3 -c 'import pathlib,struct; p=pathlib.Path("qa-output/mona-cronch-qa-recovery.img"); h=p.open("rb").read(4096); assert h[:8]==b"ANDROID!" and struct.unpack_from("<I",h,8)[0]==0 and struct.unpack_from("<I",h,40)[0]==4 and p.stat().st_size<=134217728, "unexpected recovery format"; print("Validated header v4, kernel-less recovery image")'
           (cd qa-output && sha256sum mona-cronch-qa-recovery.img > SHA256SUMS)
-          cp source-manifest.xml cronch-ui-overlay.patch qa-output/
+          cp source-manifest.xml cronch-ui-overlay.patch recovery-qa-display.patch qa-output/
           echo 'Source-only compile QA. CRONCH tools ported from the original CRONCH source onto native OrangeFox 16; no stock touch binaries, phone test, QEMU boot claim or release approval. Do not flash.' > qa-output/QA-STATUS.txt
       - name: Store image for QEMU testing
         uses: actions/upload-artifact@v4
