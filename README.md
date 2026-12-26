@@ -44,10 +44,10 @@ All four initial Android 16 workflow artifacts compiled and passed image checks 
 
 | Flavor | Current build | QA status |
 | --- | --- | --- |
-| TWRP classic UI | [Run #3](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51874886059) | Pre-GUI2 source pinned, build pending |
-| OrangeFox | [Run #3](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51873058516) | Earlier compile passed; display fix rebuild |
+| TWRP classic UI | [Run #3](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51874886059) | Superseded; cancelled |
+| OrangeFox | [Run #3](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51873058516) | Superseded; cancelled |
 | PitchBlack | [Run #2](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51872601465) | Earlier compile passed; display fix rebuild |
-| CRONCH | [Run #3](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51874566415) | Earlier compile passed; inherited display fix rebuild |
+| CRONCH | [Run #3](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51874566415) | Superseded; cancelled |
 | YARP / upstream GUI2 prototype | [Run #2](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51861590685) | QEMU home menu reached; device-specific port and hardware validation pending |
 
 **No flashable release yet.** QEMU uses a generic kernel, virtual input/display and synthetic empty storage; it does not establish physical boot, working touch, USB or PIN-authenticated file-based decryption. RETUS support is a separate planned validation target, not a confirmed working build. No proprietary firmware files or private signing materials are included. Preserve verified boot and credential authentication.
@@ -97,3 +97,11 @@ Stock W1VAS36.62-22-26-1, vendor and vendor_dlkm EROFS inspected. Goodix driver 
 | `vendor/firmware/csot_goodix_cfg_group.bin` | `b249ffd1985ba852c7272cb91e205f5d7bafd2044cdeeb358eb08eaf514a1eaf` |
 
 Dependency candidates absent from vendor_dlkm: none. Check stock vendor_boot module availability where appropriate. No fingerprint or credential code is imported.
+
+## Upstream compatibility and source tracking
+
+The common source baseline is pinned to Sammyz’s `c2413847398cbc34bcbdcd09213603bbe1b67e54`. The recovery patches and platform manifest are retained as upstream source for the pinned Android 12.1 recovery stack; they are not automatically applied to unrelated Android 16 recovery cores. PIN-authenticated decryption on the upstream Android 15 vendor / Android 16 GSI hybrid does not establish native Boost Android 16 compatibility. The boot-only source QA configuration does not mount userdata or metadata. Matching stock modules and firmware are private build inputs. Preserve normal credential verification and actual security properties. All current old Actions runs were superseded; do not publish their artifacts as this revision.
+
+Upstream validation and history: [Sammyz’s README](https://github.com/sammyz/android_device_motorola_mona/blob/c2413847398cbc34bcbdcd09213603bbe1b67e54/README.md), [Android 16 validation](https://github.com/sammyz/android_device_motorola_mona/blob/c2413847398cbc34bcbdcd09213603bbe1b67e54/docs/ANDROID16-VALIDATION.md).
+
+Source review: 36 upstream files retained byte-for-byte; 13 adapted upstream files, with changes limited to carrier layout, recovery initialization/product choices, safety-preserving compatibility gates, local touch staging and documentation. Old Android 15 stock binaries and version property overrides are not part of the public native Android 16 QA tree. No claim of native Boost decryption. The separate YARP QA flavor is planned; the earlier QEMU prototype is not a completed carrier recovery.
