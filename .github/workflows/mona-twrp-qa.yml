@@ -115,7 +115,7 @@ jobs:
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
           source build/envsetup.sh
           case "$BUILD_VARIANT" in eng|userdebug|user) ;; *) exit 1 ;; esac
-          lunch "twrp_mona-trunk_staging-${BUILD_VARIANT}"
+          lunch "twrp_mona-ap2a-${BUILD_VARIANT}"
           mka recoveryimage -j2
       - name: Validate dedicated recovery image
         run: |
