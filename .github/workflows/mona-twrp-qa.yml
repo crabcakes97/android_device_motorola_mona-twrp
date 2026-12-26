@@ -36,11 +36,51 @@ jobs:
           git config --global user.name 'CRONCH Labs CI'
           git config --global user.email 'ci@example.invalid'
           repo init --depth=1 -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git -b twrp-16.0 -g default,-darwin
+          mkdir -p .repo/local_manifests
+          cat > .repo/local_manifests/mona-twrp-classic.xml <<'XML'
+          <manifest>
+            <remote name="twrp-classic-a16" fetch="https://github.com/TWRP-Test" />
+            <remove-project path="bootable/recovery" />
+            <project path="bootable/recovery" name="android_bootable_recovery" remote="twrp-classic-a16" revision="0315dbb53c47a0532546b7056f6af71b4dc0ddab" upstream="refs/heads/twrp-16.0" />
+          </manifest>
+          XML
           repo sync -c -j4 --no-clone-bundle --no-tags --fail-fast
+          test "$(git -C bootable/recovery rev-parse HEAD)" = 0315dbb53c47a0532546b7056f6af71b4dc0ddab
           repo manifest -r -o "$GITHUB_WORKSPACE/source-manifest.xml"
           mkdir -p device/motorola/mona
           rsync -a --exclude=.git --exclude=.github "$GITHUB_WORKSPACE/mona-device/" device/motorola/mona/
           df -h
+      - name: Preserve authenticated boot and repair classic TWRP display cleanup
+        working-directory: android
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path('bootable/recovery')
+          def patch(name, expr, replacement):
+              p = root / name
+              source = p.read_text()
+              updated, count = re.subn(expr, lambda _: replacement, source, flags=re.MULTILINE | re.DOTALL)
+              assert count == 1, (name, count)
+              p.write_text(updated)
+          patch('partitionmanager.cpp', r'^static bool DoDisableAvb2\(.*?^bool TWPartitionManager::DisableAvb2\(const bool display_info\) \{.*?^\}', 'bool TWPartitionManager::DisableAvb2(const bool /*display_info*/) { return false; }')
+          patch('gui/action.cpp', r'^[ \t]*ADD_ACTION\(disableAVB2\);\n', '')
+          patch('twrp.cpp', r'^#if defined\(TW_INCLUDE_LIBRESETPROP\)\n.*?^#endif // defined\(TW_INCLUDE_LIBRESETPROP\)\n', '// Keep stock build dates and properties unchanged in QA.\n')
+          patch('twrpRepacker.cpp', r'^[ \t]*if \(Repack_Options.Disable_Verity\)\n[^\n]*\n[ \t]*if \(Repack_Options.Disable_Force_Encrypt\)\n[^\n]*\n', '\tif (Repack_Options.Disable_Verity || Repack_Options.Disable_Force_Encrypt) {\n\t\tLOGERR("Refusing security-changing repack options\\n");\n\t\treturn false;\n\t}\n')
+          p = root / 'twrpminui/graphics_drm.cpp'
+          s = p.read_text()
+          a='    uint32_t handles[4], pitches[4], offsets[4];'
+          assert s.count(a)==1
+          s=s.replace(a, '    uint32_t handles[4] = {}, pitches[4] = {}, offsets[4] = {};')
+          a='    drm_destroy_surface(drm_surfaces[0]);\n    drm_destroy_surface(drm_surfaces[1]);\n    drmModeFreeResources(res);\n    close(drm_fd);\n    return nullptr;'
+          b='    drm_destroy_surface(drm_surfaces[0]);\n    drm_destroy_surface(drm_surfaces[1]);\n    drm_surfaces[0] = nullptr;\n    drm_surfaces[1] = nullptr;\n    drmModeFreeCrtc(main_monitor_crtc);\n    main_monitor_crtc = nullptr;\n    drmModeFreeConnector(main_monitor_connector);\n    main_monitor_connector = nullptr;\n    close(drm_fd);\n    drm_fd = -1;\n    return nullptr;'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,b))
+          assert 'gui_start();' in (root / 'twrp.cpp').read_text()
+          PY
+          git -C bootable/recovery diff --check
+          git -C bootable/recovery diff > "$GITHUB_WORKSPACE/recovery-qa-classic.patch"
       - name: Compile dedicated recovery.img with bounded Soong memory
         working-directory: android
         run: |
@@ -80,8 +120,8 @@ jobs:
           cp android/out/target/product/mona/recovery.img qa-output/mona-twrp-qa-recovery.img
           python3 -c 'import pathlib,struct; p=pathlib.Path("qa-output/mona-twrp-qa-recovery.img"); h=p.open("rb").read(4096); assert h[:8]==b"ANDROID!" and struct.unpack_from("<I",h,8)[0]==0 and struct.unpack_from("<I",h,40)[0]==4 and p.stat().st_size<=134217728, "unexpected recovery format"; print("Validated header v4, kernel-less recovery image")'
           (cd qa-output && sha256sum mona-twrp-qa-recovery.img > SHA256SUMS)
-          cp source-manifest.xml qa-output/
-          echo 'Source-only compile QA. TWRP source; no stock touch binaries, phone test, QEMU boot claim or release approval. Do not flash.' > qa-output/QA-STATUS.txt
+          cp source-manifest.xml recovery-qa-classic.patch qa-output/
+          echo 'Source-only compile QA. Android 16 TWRP-Test pre-GUI2 classic interface, not an official TeamWin release; no stock touch binaries, phone test, QEMU boot claim or release approval. Do not flash.' > qa-output/QA-STATUS.txt
       - name: Store image for QEMU testing
         uses: actions/upload-artifact@v4
         with:
