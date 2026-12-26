@@ -1,0 +1,56 @@
+{
+  "device": "XT2517-1 mona",
+  "build": "W1VAS36.62-22-26-1",
+  "kernel_vermagic": "6.6.87-4k-g0f92714fe523",
+  "provenance": "Locally extracted matching Boost stock vendor/vendor_dlkm; no binary redistribution",
+  "files": [
+    {
+      "path": "vendor_dlkm/lib/modules/mmi_relay.ko",
+      "sha256": "1c5f1e039df1f8e88032686060b113fbca4c777e3b28577fc9d45f46762fb6ca"
+    },
+    {
+      "path": "vendor_dlkm/lib/modules/sensors_class.ko",
+      "sha256": "a180c3e7cb1434ec9cdbebb02eecfc304a7cf6e2af80c45c5bfa7263f46117a5"
+    },
+    {
+      "path": "vendor_dlkm/lib/modules/panel_event_notifier.ko",
+      "sha256": "30fa9b19671a975909542fdca76b54d01b79f61e4a1944272875e6b753a79031"
+    },
+    {
+      "path": "vendor_dlkm/lib/modules/touchscreen_mmi.ko",
+      "sha256": "1fb843827a6cb0c1c73e1ecdee29b29f677363cc99ed1207b17e561d692e78ee"
+    },
+    {
+      "path": "vendor_dlkm/lib/modules/hall_pen.ko",
+      "sha256": "aa6e5c8ebc337d1a94121f7ec9429bb392eff140369fb7a5debca0c7628048e5"
+    },
+    {
+      "path": "vendor_dlkm/lib/modules/mmi_annotate.ko",
+      "sha256": "5ae2cf78e881f85dda5423399bc7bcfe30c40ef3e668b3a2f092518814ad00ff"
+    },
+    {
+      "path": "vendor_dlkm/lib/modules/mmi_info.ko",
+      "sha256": "6610801425a1f251b883a20fc8f0a38b99ab777f8b277360ad8fa9b22439b34e"
+    },
+    {
+      "path": "vendor_dlkm/lib/modules/goodix_brl_mmi.ko",
+      "sha256": "165363b417e2af740544c3b5a4fab55f05928a22d351c82e96e37efdfa79f18f"
+    },
+    {
+      "path": "vendor/firmware/goodix-tm-gt9916P-2501240A-6793047A-mona.bin",
+      "sha256": "b8f516cf3f2343fb39924c1333267d7825edde71002f0df43c28c5cbb0f29988"
+    },
+    {
+      "path": "vendor/firmware/tm_goodix_cfg_group.bin",
+      "sha256": "5183c4fed4ef09feed0a66e1fe6fd3326648b9187f1e2a8500400080738d5d8e"
+    },
+    {
+      "path": "vendor/firmware/goodix-csot-gt9916P-25012409-67933DE8-mona.bin",
+      "sha256": "47d9625a62ed5e0d09077f27debe83f4ba88567d0d98c43fb0cbc07ba78eaa24"
+    },
+    {
+      "path": "vendor/firmware/csot_goodix_cfg_group.bin",
+      "sha256": "b249ffd1985ba852c7272cb91e205f5d7bafd2044cdeeb358eb08eaf514a1eaf"
+    }
+  ]
+}

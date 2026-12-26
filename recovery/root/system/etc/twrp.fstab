@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Boot/UI-only QA entries derived from inspected Boost stock layout.
+# Do not expose userdata or metadata until authenticated decryption is validated.
+system /system_root erofs ro logical,slotselect
+system_ext /system_ext erofs ro logical,slotselect
+product /product erofs ro logical,slotselect
+vendor /vendor erofs ro logical,slotselect
+vendor_dlkm /vendor_dlkm erofs ro logical,slotselect
+system_dlkm /system_dlkm erofs ro logical,slotselect
