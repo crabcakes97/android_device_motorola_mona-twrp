@@ -52,6 +52,13 @@ All four initial Android 16 workflow artifacts compiled and passed image checks 
 
 **No flashable release yet.** QEMU uses a generic kernel, virtual input/display and synthetic empty storage; it does not establish physical boot, working touch, USB or PIN-authenticated file-based decryption. RETUS support is a separate planned validation target, not a confirmed working build. No proprietary firmware files or private signing materials are included. Preserve verified boot and credential authentication.
 
+
+## Upstream boot-control integration
+
+The open-source Qualcomm boot-control and GPT utility sources are imported from [sammyz's Mona tree](https://github.com/sammyz/android_device_motorola_mona/tree/c2413847398cbc34bcbdcd09213603bbe1b67e54), retaining original source notices, attribution to SavedByLight and prior contributors, and the separate bootctrl license notice. The recovery-only HIDL manifest, USB/bootdevice initialization subset and package definitions are staged for Android 16; compilation and device HAL behavior require verification. The historical USB configuration is retained as a reference in `docs/` until tested against this native base. The recovery and TWRP fstab entries use the verified Boost EROFS layout. The read-only slot diagnostic reports the HAL's slot count and current slot. The matching Boost stock input inventory is separate from upstream Android 15 binaries. No stock hardware kernel or DTB is required in the public source tree for a header-v4 kernel-less recovery build. Do not replace installed vendor_boot with a mismatched image.
+
+Firmware staging: run the existing `prepare-touch-inputs.py` with locally extracted, matching `vendor` and `vendor_dlkm` filesystems. It verifies all 12 known SHA-256 inputs and stages the matching modules and panel files under `recovery/root/lib/`. Public source-only CI does not yet include proprietary binaries, and its QEMU result is not evidence of physical touchscreen support. Only publish stock files if redistribution permission is verified. Android 15 crypto patches, fingerprint overrides, and mismatched prebuilt binaries are not imported into the Android 16 baseline.
+
 ## Credits
 
 Special thanks to **[sammyz](https://github.com/sammyz/android_device_motorola_mona)** for the original working Mona recovery tree and documentation, and SavedByLight, TeamWin, AOSP, SebaUbuntu, Qualcomm/Linux Foundation and other credited upstream contributors. Pinned reference commit: `c2413847398cbc34bcbdcd09213603bbe1b67e54`. CRONCH Labs is adapting the licensed source to the Boost stock image layout, not claiming upstream hardware test results as our own.

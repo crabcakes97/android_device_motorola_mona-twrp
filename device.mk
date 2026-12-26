@@ -13,3 +13,8 @@ AB_OTA_UPDATER := true
 AB_OTA_PARTITIONS := boot init_boot vendor_boot recovery dtbo vbmeta vbmeta_system system system_ext product vendor vendor_dlkm system_dlkm
 PRODUCT_SHIPPING_API_LEVEL := 35
 PRODUCT_SOONG_NAMESPACES += $(LOCAL_PATH)
+
+# Native Qualcomm boot-control implementation imported from sammyz/SavedByLight.
+# Preserve Android 16 shipping API and the Boost partition layout above.
+PRODUCT_PACKAGES += android.hardware.boot@1.1-impl-qti.recovery bootctrl.parrot.recovery
+PRODUCT_PACKAGES += mona_bootctrl_check
