@@ -51,14 +51,20 @@ TW_INCLUDE_CRYPTO := false
 TW_INCLUDE_CRYPTO_FBE := false
 TW_INCLUDE_FBE_METADATA_DECRYPT := false
 TW_THEME := portrait_hdpi
-TW_Y_OFFSET := 100
-TW_H_OFFSET := -100
+TW_Y_OFFSET := 0
+TW_H_OFFSET := 0
 TW_EXTRA_LANGUAGES := true
 TW_DEVICE_VERSION := mona-boost-qa
 TW_BRIGHTNESS_PATH := /sys/class/backlight/panel0-backlight/brightness
 TW_MAX_BRIGHTNESS := 16120
 TW_DEFAULT_BRIGHTNESS := 2000
+# Enable only with the private, ABI-checked stock haptics inputs.
+# This ramdisk-only recovery uses the installed stock kernel.
+ifeq ($(wildcard $(DEVICE_PATH)/prebuilt/haptics-verified),)
 TW_NO_HAPTICS := true
+else
+TW_NO_HAPTICS := false
+endif
 TW_INPUT_BLACKLIST := hbtp_vm
 TW_USE_TOOLBOX := true
 TW_USE_NEW_MINADBD := true
@@ -73,8 +79,16 @@ TW_INCLUDE_FB2PNG := true
 TW_EXCLUDE_DEFAULT_USB_INIT := true
 TW_LOAD_VENDOR_BOOT_MODULES := true
 # Exact matching private stock touch inputs only.
+MONA_RECOVERY_MODULES :=
 ifneq ($(wildcard $(DEVICE_PATH)/recovery/root/lib/modules/goodix_brl_mmi.ko),)
-TW_LOAD_VENDOR_MODULES := "mmi_relay.ko sensors_class.ko panel_event_notifier.ko touchscreen_mmi.ko hall_pen.ko mmi_annotate.ko mmi_info.ko goodix_brl_mmi.ko"
+MONA_RECOVERY_MODULES += mmi_relay.ko sensors_class.ko panel_event_notifier.ko touchscreen_mmi.ko hall_pen.ko mmi_annotate.ko mmi_info.ko goodix_brl_mmi.ko
+endif
+ifneq ($(wildcard $(DEVICE_PATH)/prebuilt/haptics-verified),)
+# Use the stock vendor_boot module loader for the matching dependencies.
+MONA_RECOVERY_MODULES += leds-qpnp-vibrator-ldo.ko qcom-hv-haptics.ko
+endif
+ifneq ($(strip $(MONA_RECOVERY_MODULES)),)
+TW_LOAD_VENDOR_MODULES := "$(strip $(MONA_RECOVERY_MODULES))"
 endif
 TWRP_INCLUDE_LOGCAT := true
 TARGET_USES_LOGD := true
