@@ -1,0 +1,22 @@
+# mount point           fstype            device                                        flags
+
+/boot				emmc		/dev/block/by-name/boot											flags=display=boot;slotselect;backup;flashimg
+/vendor_boot		emmc		/dev/block/by-name/vendor_boot									flags=display=vendor_boot;slotselect;backup;flashimg
+
+# Firmware
+/dtbo			emmc		/dev/block/by-name/dtbo											flags=display=dtbo;slotselect;backup
+
+
+
+# Flashable logical partitions
+/system_image	    emmc		/dev/block/mapper/system							flags=backup=0;flashimg;display="System Image"
+/system_ext_image	emmc		/dev/block/mapper/system_ext						flags=backup=0;flashimg;display="System_Ext Image"
+/vendor_image	    emmc		/dev/block/mapper/vendor							flags=backup=0;flashimg;display="Vendor Image"
+/product_image	  emmc			/dev/block/mapper/product							flags=backup=0;flashimg;display="Product Image"
+
+
+# Internal , OTA & external storage
+/external_sd           auto               /dev/block/mmcblk1p1                    /dev/block/mmcblk1    flags=storage;wipeingui;removable
+/usb-otg               auto               /dev/block/sdg1                         /dev/block/sdg        flags=storage;wipeingui;removable
+
+
