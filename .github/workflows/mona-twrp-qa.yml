@@ -56,6 +56,12 @@ jobs:
             <project path="system/bpf" name="platform/system/bpf" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
             <project path="hardware/google/gfxstream" name="platform/hardware/google/gfxstream" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
             <project path="platform_testing" name="platform/platform_testing" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
+            <project path="external/skia" name="platform/external/skia" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
+            <project path="packages/modules/Virtualization" name="platform/packages/modules/Virtualization" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
+            <project path="device/google/cuttlefish" name="device/google/cuttlefish" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
+            <project path="packages/modules/NetworkStack" name="platform/packages/modules/NetworkStack" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
+            <project path="packages/services/Car" name="platform/packages/services/Car" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
+            <project path="packages/modules/NeuralNetworks" name="platform/packages/modules/NeuralNetworks" remote="aosp" revision="refs/tags/android-16.0.0_r1" />
           </manifest>
           XML
           repo sync -c -j4 --no-clone-bundle --no-tags --fail-fast
@@ -64,6 +70,13 @@ jobs:
           grep -F 'name: "gfxstream_defaults"' hardware/google/gfxstream/Android.bp
           grep -F 'name: "tradefed_defaults"' platform_testing/libraries/tradefed-error-prone/Android.bp
           grep -F 'name: "tradefed_errorprone_defaults"' platform_testing/libraries/tradefed-error-prone/Android.bp
+          grep -F 'name: "skia_deps"' external/skia/Android.bp
+          grep -F 'name: "avf_build_flags_rust"' packages/modules/Virtualization/build/Android.bp
+          grep -F 'name: "cuttlefish_base"' device/google/cuttlefish/Android.bp
+          grep -F 'name: "libnetworkstackutilsjni_deps"' packages/modules/NetworkStack/tests/unit/Android.bp
+          grep -F 'name: "car-framework-aconfig-libraries"' packages/services/Car/aconfig/Android.bp
+          grep -F 'name: "vhalclient_defaults"' packages/services/Car/cpp/vhal/client/Android.bp
+          grep -F 'name: "neuralnetworks_utils_defaults"' packages/modules/NeuralNetworks/common/types/Android.bp
           repo manifest -r -o "$GITHUB_WORKSPACE/source-manifest.xml"
           mkdir -p device/motorola/mona
           rsync -a --exclude=.git --exclude=.github "$GITHUB_WORKSPACE/mona-device/" device/motorola/mona/
