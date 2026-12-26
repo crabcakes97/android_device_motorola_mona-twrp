@@ -1,10 +1,10 @@
-name: Mona TWRP QA (Android 16)
+name: Mona fullscreen-haptics TWRP QA (Android 16)
 on:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: mona-twrp-qa
+  group: mona-fullscreen-haptics-qa
   cancel-in-progress: false
 jobs:
   build:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: mona-twrp-qa
+          ref: ${{ github.sha }}
           path: mona-device
           persist-credentials: false
       - name: Prepare free hosted build runner
@@ -117,15 +117,15 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p qa-output
-          cp android/out/target/product/mona/recovery.img qa-output/mona-twrp-qa-recovery.img
-          python3 -c 'import pathlib,struct; p=pathlib.Path("qa-output/mona-twrp-qa-recovery.img"); h=p.open("rb").read(4096); assert h[:8]==b"ANDROID!" and struct.unpack_from("<I",h,8)[0]==0 and struct.unpack_from("<I",h,40)[0]==4 and p.stat().st_size<=134217728, "unexpected recovery format"; print("Validated header v4, kernel-less recovery image")'
-          (cd qa-output && sha256sum mona-twrp-qa-recovery.img > SHA256SUMS)
+          cp android/out/target/product/mona/recovery.img qa-output/mona-fullscreen-haptics-qa-recovery.img
+          python3 -c 'import pathlib,struct; p=pathlib.Path("qa-output/mona-fullscreen-haptics-qa-recovery.img"); h=p.open("rb").read(4096); assert h[:8]==b"ANDROID!" and struct.unpack_from("<I",h,8)[0]==0 and struct.unpack_from("<I",h,40)[0]==4 and p.stat().st_size<=134217728, "unexpected recovery format"; print("Validated header v4, kernel-less recovery image")'
+          (cd qa-output && sha256sum mona-fullscreen-haptics-qa-recovery.img > SHA256SUMS)
           cp source-manifest.xml recovery-qa-classic.patch qa-output/
-          echo 'Source-only compile QA. Android 16 TWRP-Test pre-GUI2 classic interface, not an official TeamWin release; no stock touch binaries, phone test, QEMU boot claim or release approval. Do not flash.' > qa-output/QA-STATUS.txt
+          echo 'Source-only compile QA: full-screen offsets removed, haptics UI enabled and native vendor_boot loader preserved. No proprietary touch/haptics blobs; ordinary kernel checks intact. Native Boost decryption disabled in this baseline and not tested. No phone or QEMU boot claim. Do not flash.' > qa-output/QA-STATUS.txt
       - name: Store image for QEMU testing
         uses: actions/upload-artifact@v4
         with:
-          name: mona-twrp-qa-build
+          name: mona-fullscreen-haptics-qa-build
           path: qa-output/
           retention-days: 7
           if-no-files-found: error
