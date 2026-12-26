@@ -69,6 +69,44 @@ jobs:
           PY
           git -C bootable/recovery diff --check
           git -C bootable/recovery diff > "$GITHUB_WORKSPACE/recovery-qa-guards.patch"
+      - name: Repair PitchBlack DRM failure cleanup
+        working-directory: android
+        run: |
+          set -euxo pipefail
+          cat > "$RUNNER_TEMP/mona-pbrp-display.patch" <<'PATCH'
+          --- a/twrpminui/graphics_drm.cpp
+          +++ b/twrpminui/graphics_drm.cpp
+          @@ -850,7 +850,7 @@
+               }
+               surface->handle = create_dumb.handle;
+           
+          -    uint32_t handles[4], pitches[4], offsets[4];
+          +    uint32_t handles[4] = {}, pitches[4] = {}, offsets[4] = {};
+           
+               handles[0] = surface->handle;
+               pitches[0] = create_dumb.pitch;
+          @@ -1369,8 +1369,15 @@
+             if (!drm_surfaces[0] || !drm_surfaces[1]) {
+               drm_destroy_surface(drm_surfaces[0]);
+               drm_destroy_surface(drm_surfaces[1]);
+          -    drmModeFreeResources(res);
+          +    drm_surfaces[0] = nullptr;
+          +    drm_surfaces[1] = nullptr;
+          +    // res was already released above; free only the remaining monitor objects.
+          +    drmModeFreeCrtc(main_monitor_crtc);
+          +    main_monitor_crtc = nullptr;
+          +    drmModeFreeConnector(main_monitor_connector);
+          +    main_monitor_connector = nullptr;
+               close(drm_fd);
+          +    drm_fd = -1;
+               return nullptr;
+             }
+           
+          PATCH
+          git -C bootable/recovery apply --check "$RUNNER_TEMP/mona-pbrp-display.patch"
+          git -C bootable/recovery apply "$RUNNER_TEMP/mona-pbrp-display.patch"
+          git -C bootable/recovery diff --check
+          git -C bootable/recovery diff -- twrpminui/graphics_drm.cpp > "$GITHUB_WORKSPACE/recovery-qa-display.patch"
       - name: Compile PitchBlack dedicated recovery.img with bounded Soong memory
         working-directory: android
         run: |
@@ -108,7 +146,7 @@ jobs:
           cp android/out/target/product/mona/recovery.img qa-output/mona-pbrp-qa-recovery.img
           python3 -c 'import pathlib,struct; p=pathlib.Path("qa-output/mona-pbrp-qa-recovery.img"); h=p.open("rb").read(4096); assert h[:8]==b"ANDROID!" and struct.unpack_from("<I",h,8)[0]==0 and struct.unpack_from("<I",h,40)[0]==4 and p.stat().st_size<=134217728, "unexpected recovery format"; print("Validated header v4, kernel-less recovery image")'
           (cd qa-output && sha256sum mona-pbrp-qa-recovery.img > SHA256SUMS)
-          cp source-manifest.xml recovery-qa-guards.patch qa-output/
+          cp source-manifest.xml recovery-qa-guards.patch recovery-qa-display.patch qa-output/
           echo 'Source-only compile QA. Community PitchBlack Android 16 forward-port, not an official release; no stock touch binaries, phone test, QEMU boot claim or release approval. Do not flash.' > qa-output/QA-STATUS.txt
       - name: Store image for QEMU testing
         uses: actions/upload-artifact@v4
