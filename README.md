@@ -31,16 +31,26 @@ Build each recovery separately and QEMU smoke-test its exact artifact before QA 
 
 | Flavor | QA branch / workflow | Recovery source |
 | --- | --- | --- |
-| TWRP | `mona-twrp-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-twrp-qa.yml) | TWRP-Test Android 16 minimal |
+| TWRP | `mona-twrp-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-twrp-qa.yml) | TWRP-Test Android 16 native classic UI, pinned `0315dbb53c47a0532546b7056f6af71b4dc0ddab` |
 | OrangeFox | `mona-orangefox-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-orangefox-qa.yml) | Official OrangeFox `fox_16.0` |
 | PitchBlack | `mona-pbrp-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-pbrp-qa.yml) | Android 16 community forward-port, pinned `6d7e4bbd217ed5667e9a5bdc1fbc97cb46831287`; QA preserves verified boot and authentication |
 | CRONCH | `mona-cronch-qa` / [Actions](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/workflows/mona-cronch-qa.yml) | OrangeFox 16 with original CRONCH read-only Live Log, Rescue Check, The Coop and artwork ported from `acbc803acfbfc1ba38d2c0714e83dcdeb9722098` |
 
 The Android 16 source trees use the supported Mona product (`lunch twrp_mona-bp2a-eng`) and `mka recoveryimage`; flavor-specific recovery source and overlays are selected by each workflow, not by renaming an image. All build outputs are experimental until image validation and exact-artifact QEMU boot are recorded. Physical Boost/RETUS compatibility is not verified by QEMU.
 
-## Status
+## Status — December 25, 2026
 
-Stock image layout and Boost touch input inventory confirmed; initial source-only device configuration committed. RETUS compatibility is a separate planned validation target, not a confirmed working build. Four distinct CI workflows have been dispatched; no compiled image or QEMU boot has been verified yet, and no phone flashing or hardware testing has occurred. Do not flash a near-match image without confirming device compatibility. No proprietary firmware files or private signing material included in this repository. Preserve verified boot and credential authentication.
+All four initial Android 16 workflow artifacts compiled and passed image checks (128 MiB kernel-less boot header v4). The first TWRP-Test build used upstream GUI2 / YARP 4.0.0 and reached its home menu in isolated generic ARM64 QEMU with a synthetic read-only GPT/LP storage fixture. It is not the classic TeamWin UI. The TWRP workflow now pins the pre-GUI2 Android 16 source separately. OrangeFox and PitchBlack reproduced a DRM framebuffer allocation/cleanup failure in QEMU; source fixes were applied to both and the inherited CRONCH code. Corrected native builds are underway.
+
+| Flavor | Current build | QA status |
+| --- | --- | --- |
+| TWRP classic UI | [Run #3](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51874886059) | Pre-GUI2 source pinned, build pending |
+| OrangeFox | [Run #3](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51873058516) | Earlier compile passed; display fix rebuild |
+| PitchBlack | [Run #2](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51872601465) | Earlier compile passed; display fix rebuild |
+| CRONCH | [Run #3](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51874566415) | Earlier compile passed; inherited display fix rebuild |
+| YARP / upstream GUI2 prototype | [Run #2](https://github.com/crabcakes97/android_device_motorola_mona-twrp/actions/runs/51861590685) | QEMU home menu reached; device-specific port and hardware validation pending |
+
+**No flashable release yet.** QEMU uses a generic kernel, virtual input/display and synthetic empty storage; it does not establish physical boot, working touch, USB or PIN-authenticated file-based decryption. RETUS support is a separate planned validation target, not a confirmed working build. No proprietary firmware files or private signing materials are included. Preserve verified boot and credential authentication.
 
 ## Credits
 
@@ -58,7 +68,7 @@ Source: publicly listed stock W1VAS36.62-22-26-1 Android 16 Boost firmware. ZIP 
 
 Porting reference: sammyz/android_device_motorola_mona android-12.1 commit c2413847398cbc34bcbdcd09213603bbe1b67e54 (derived from SavedByLight, AOSP, SebaUbuntu, TeamWin, and credited upstream contributors). Apache-licensed configuration files and original notices retained. The tested upstream Android 16 hybrid is not identical to stock Boost. Different Android source generations, actual touch module build, and configuration still need validation.
 
-This is initial source-only bring-up, not a compiled artifact. No private credentials, stock binaries or vendor crypto patches are included. Keep the stock kernel and vendor_boot intact; no physical flash or QEMU test has occurred. Full touch, authenticated decryption, and hardware functionality remain pending.
+These are source-only QA builds, not approved hardware images. No private credentials, stock binaries or vendor crypto patches are included. Keep the stock kernel and vendor_boot intact; no physical flash or phone boot has been verified. Full touch, authenticated decryption, and hardware functionality remain pending.
 
 ## Boost touch input provenance
 
